@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ventas">
+<meta name="theme-color" content="#0A0F1E">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<title>Dashboard Comercial</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0A0F1E;--bg2:#111827;--bg3:#1E2A3A;--card:#141E2E;
+  --border:#1E2A3A;--border2:#253347;
+  --text:#F0F4FF;--text2:#7B8DB0;--text3:#4A5568;
+  --blue:#4D9CFF;--green:#36D399;--amber:#FBBD23;--red:#F87272;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;overflow:hidden}
+
+/* ── SHELL ── */
+.shell{display:flex;flex-direction:column;height:100%;height:100dvh}
+
+/* ── HEADER ── */
+.header{
+  padding:calc(var(--safe-top) + 12px) 18px 12px;
+  background:var(--bg);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.header-title{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.header-sub{font-size:11px;color:var(--text2);margin-top:1px}
+.header-badge{background:var(--bg3);border:1px solid var(--border2);border-radius:20px;padding:4px 10px;font-size:11px;color:var(--text2);font-family:'DM Mono',monospace}
+
+/* ── FILTER BAR ── */
+.filterbar{
+  display:flex;gap:6px;padding:10px 16px;overflow-x:auto;flex-shrink:0;
+  scrollbar-width:none;background:var(--bg);border-bottom:1px solid var(--border);
+}
+.filterbar::-webkit-scrollbar{display:none}
+.chip{
+  flex-shrink:0;border:1px solid var(--border2);border-radius:20px;
+  padding:5px 12px;font-size:12px;color:var(--text2);
+  background:var(--bg2);cursor:pointer;display:flex;align-items:center;gap:5px;
+  white-space:nowrap;transition:all .15s;
+}
+.chip.active{border-color:var(--blue);color:var(--blue);background:rgba(77,156,255,.1)}
+.chip select{
+  background:transparent;border:none;color:inherit;font-size:12px;
+  font-family:'DM Sans',sans-serif;outline:none;cursor:pointer;
+  max-width:90px;
+}
+.chip select option{background:#1E2A3A;color:#F0F4FF}
+
+/* ── SCROLL AREA ── */
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 0 8px}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ── PAGES ── */
+.page{display:none;padding:14px 14px 0;animation:fadeIn .18s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ── BOTTOM NAV ── */
+.nav{
+  display:flex;flex-shrink:0;
+  background:var(--bg);border-top:1px solid var(--border);
+  padding-bottom:var(--safe-bottom);
+}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  padding:9px 4px 6px;cursor:pointer;transition:color .15s;color:var(--text3);
+  font-size:10px;font-weight:500;gap:3px;
+}
+.nav-item.active{color:var(--blue)}
+.nav-icon{width:22px;height:22px}
+
+/* ── KPI CARDS ── */
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi-grid.wide{grid-template-columns:repeat(3,1fr)}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
+.kpi-label{font-size:10px;color:var(--text2);font-weight:500;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.kpi-val{font-size:22px;font-weight:700;letter-spacing:-.5px;line-height:1}
+.kpi-val.sm{font-size:18px}
+.kpi-sub{font-size:11px;color:var(--text2);margin-top:5px;display:flex;align-items:center;gap:3px}
+.up{color:var(--green)}.down{color:var(--red)}.neu{color:var(--text2)}
+
+/* ── CHART CARD ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+.card-title{font-size:12px;font-weight:600;color:var(--text);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.card-title small{font-size:10px;font-weight:400;color:var(--text2)}
+canvas{max-height:200px}
+
+/* ── HBARS ── */
+.hbar-row{margin-bottom:10px}
+.hbar-label{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;color:var(--text2)}
+.hbar-label strong{color:var(--text);font-weight:600}
+.hbar-track{height:6px;background:var(--bg3);border-radius:99px;overflow:hidden}
+.hbar-fill{height:100%;border-radius:99px}
+
+/* ── TABLE ── */
+.tbl{width:100%;border-collapse:collapse;font-size:11px}
+.tbl th{text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);padding:6px 6px;border-bottom:1px solid var(--border);font-weight:600}
+.tbl td{padding:8px 6px;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.badge{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:600}
+.bg{background:rgba(54,211,153,.15);color:var(--green)}
+.ba{background:rgba(251,189,35,.15);color:var(--amber)}
+.br{background:rgba(248,114,114,.15);color:var(--red)}
+
+/* ── PANEL ── */
+.panel-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;backdrop-filter:blur(2px)}
+.panel-overlay.open{display:block}
+.panel{position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-radius:20px 20px 0 0;border-top:1px solid var(--border2);z-index:201;padding:0 18px calc(var(--safe-bottom) + 20px);max-height:80dvh;overflow-y:auto;transform:translateY(100%);transition:transform .25s cubic-bezier(.32,.72,0,1)}
+.panel.open{transform:none}
+.panel-handle{width:36px;height:4px;background:var(--border2);border-radius:99px;margin:12px auto 16px}
+.panel-title{font-size:17px;font-weight:700;margin-bottom:2px}
+.panel-sub{font-size:12px;color:var(--text2);margin-bottom:16px}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--border)}
+.stat-row:last-child{border-bottom:none}
+.stat-label{font-size:12px;color:var(--text2)}
+.stat-val{font-size:13px;font-weight:600;color:var(--text)}
+.mini-chart{height:90px;margin-top:14px}
+
+/* ── SECTION LABEL ── */
+.sec{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin:4px 0 10px;padding-top:4px}
+
+/* ── EMP CARDS ── */
+.emp-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:12px}
+.emp-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
+.emp-name{font-size:13px;font-weight:700;margin-bottom:10px;color:var(--text)}
+.emp-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.emp-stat label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+.emp-stat .v{font-size:16px;font-weight:700;margin-top:2px}
+.prog{height:5px;background:var(--bg3);border-radius:99px;margin-top:10px;overflow:hidden}
+.prog-fill{height:100%;border-radius:99px;background:var(--blue)}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <div class="header-title">Dashboard Comercial</div>
+      <div class="header-sub" id="hdr-sub">Cargando…</div>
+    </div>
+    <div class="header-badge" id="hdr-badge">—</div>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filterbar">
+    <div class="chip" id="chip-emp">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 1a6 6 0 0 0-6 6h12a6 6 0 0 0-6-6z"/></svg>
+      <select id="f-emp"><option value="">Empresa: Todas</option><option value="(A)">(A)</option><option value="(B)">(B)</option><option value="( C )">( C )</option></select>
+    </div>
+    <div class="chip" id="chip-año">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM2 2a1 1 0 0 0-1 1v1h14V3a1 1 0 0 0-1-1H2zm13 3H1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5z"/></svg>
+      <select id="f-año"><option value="">Año: Todos</option><option>2023</option><option>2024</option><option selected>2025</option><option>2026</option></select>
+    </div>
+    <div class="chip" id="chip-mes">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z"/></svg>
+      <select id="f-mes"><option value="">Mes: Todos</option><option value="1">Ene</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Abr</option><option value="5">May</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Ago</option><option value="9">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dic</option></select>
+    </div>
+    <div class="chip" id="chip-canal">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M0 1.5A.5.5 0 0 1 .5 1h15a.5.5 0 0 1 0 1H.5A.5.5 0 0 1 0 1.5zm0 5A.5.5 0 0 1 .5 6h15a.5.5 0 0 1 0 1H.5A.5.5 0 0 1 0 6.5zm0 5A.5.5 0 0 1 .5 11h15a.5.5 0 0 1 0 1H.5a.5.5 0 0 1-.5-.5z"/></svg>
+      <select id="f-canal"><option value="">Canal: Todos</option></select>
+    </div>
+    <div class="chip" id="chip-fam">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M1 2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2zm5 0a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V2zm5 0a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V2zM1 7a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V7zm5 0a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7zm5 0a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V7zM1 12a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1v-2zm5 0a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-2zm5 0a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-2z"/></svg>
+      <select id="f-fam"><option value="">Familia: Todas</option></select>
+    </div>
+  </div>
+
+  <!-- SCROLL -->
+  <div class="scroll">
+    <!-- PAGE: RESUMEN -->
+    <div class="page active" id="pg-resumen">
+      <div class="sec">Resumen ejecutivo</div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Venta Neta</div><div class="kpi-val sm" id="k-venta">—</div><div class="kpi-sub" id="k-yoy-sub">—</div></div>
+        <div class="kpi"><div class="kpi-label">Variación YoY</div><div class="kpi-val sm" id="k-yoy">—</div><div class="kpi-sub neu" id="k-yoy-label">selecciona año</div></div>
+        <div class="kpi"><div class="kpi-label">Margen Neto</div><div class="kpi-val sm" id="k-mg">—</div><div class="kpi-sub neu">sobre venta neta</div></div>
+        <div class="kpi"><div class="kpi-label">Ticket Promedio</div><div class="kpi-val sm" id="k-ticket">—</div><div class="kpi-sub neu" id="k-ords">—</div></div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Total Pedidos</div><div class="kpi-val" id="k-pedidos">—</div><div class="kpi-sub neu" id="k-uds">—</div></div>
+        <div class="kpi"><div class="kpi-label">Tasa Recompra</div><div class="kpi-val" style="color:var(--amber)">6.3%</div><div class="kpi-sub neu">560 / 8.845 clientes</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Venta mensual <small id="line-lbl">2025 vs 2024</small></div>
+        <canvas id="ch-line"></canvas>
+      </div>
+
+      <div class="sec">Empresas</div>
+      <div class="emp-grid" id="emp-cards"></div>
+    </div>
+
+    <!-- PAGE: CANALES -->
+    <div class="page" id="pg-canales">
+      <div class="sec">Participación por canal</div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-title">Venta neta <small>toca para detalle</small></div>
+        <canvas id="ch-canal" style="max-height:220px"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Mix mensual <small id="stack-lbl">2025</small></div>
+        <canvas id="ch-stack" style="max-height:200px"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Participación % </div>
+        <canvas id="ch-donut" style="max-height:200px"></canvas>
+      </div>
+    </div>
+
+    <!-- PAGE: RENTABILIDAD -->
+    <div class="page" id="pg-rent">
+      <div class="sec">Margen neto por familia</div>
+      <div class="card"><div id="fam-bars"></div></div>
+      <div class="sec">Top 12 productos</div>
+      <div class="card">
+        <div style="overflow-x:auto">
+        <table class="tbl">
+          <thead><tr><th>Producto</th><th>Fam.</th><th>Uds</th><th>Venta</th><th>Mg%</th></tr></thead>
+          <tbody id="prod-tbody"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: LOGÍSTICA -->
+    <div class="page" id="pg-log">
+      <div class="sec">Currier</div>
+      <div class="card">
+        <div class="card-title">Pedidos por currier</div>
+        <canvas id="ch-currier" style="max-height:180px"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Costo envío % sobre venta neta</div>
+        <div id="currier-bars"></div>
+      </div>
+      <div class="sec">Geografía</div>
+      <div class="card">
+        <div class="card-title">Top 10 regiones</div>
+        <div id="reg-bars"></div>
+      </div>
+    </div>
+  </div><!-- /scroll -->
+
+  <!-- BOTTOM NAV -->
+  <nav class="nav">
+    <div class="nav-item active" data-page="resumen" onclick="goPage('resumen')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Resumen
+    </div>
+    <div class="nav-item" data-page="canales" onclick="goPage('canales')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>
+      Canales
+    </div>
+    <div class="nav-item" data-page="rent" onclick="goPage('rent')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+      Margen
+    </div>
+    <div class="nav-item" data-page="log" onclick="goPage('log')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+      Logística
+    </div>
+  </nav>
+</div>
+
+<!-- PANEL LATERAL -->
+<div class="panel-overlay" id="overlay" onclick="closePanel()"></div>
+<div class="panel" id="panel">
+  <div class="panel-handle"></div>
+  <div class="panel-title" id="p-title">—</div>
+  <div class="panel-sub">Detalle del canal · 2025</div>
+  <div id="p-stats"></div>
+  <canvas id="p-mini" class="mini-chart"></canvas>
+</div>
+
+<script>
+// ── DATA ──
+const RAW = {"monthly":[{"Empresa":"( C )","Año":2023,"Mes":9,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2023,"Mes":10,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2023,"Mes":11,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2023,"Mes":12,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":1,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":2,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":3,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":4,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":5,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":6,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":7,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":8,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":9,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":10,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":11,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2024,"Mes":12,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":1,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":2,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":3,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":4,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":5,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":6,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":7,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":8,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":9,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":10,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":11,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2025,"Mes":12,"venta_neta":84.0,"pedidos":1,"mg_neto":-325.0,"cantidad":1.0},{"Empresa":"( C )","Año":2026,"Mes":1,"venta_neta":2130.0,"pedidos":6,"mg_neto":-323.0,"cantidad":6.0},{"Empresa":"( C )","Año":2026,"Mes":2,"venta_neta":164755.0,"pedidos":5,"mg_neto":99012.0,"cantidad":5.0},{"Empresa":"( C )","Año":2026,"Mes":3,"venta_neta":2653868.0,"pedidos":85,"mg_neto":753387.0,"cantidad":127.0},{"Empresa":"( C )","Año":2026,"Mes":4,"venta_neta":2295273.0,"pedidos":84,"mg_neto":569737.0,"cantidad":157.0},{"Empresa":"( C )","Año":2026,"Mes":5,"venta_neta":1091616.0,"pedidos":47,"mg_neto":397083.0,"cantidad":59.0},{"Empresa":"(A)","Año":2023,"Mes":9,"venta_neta":634455.0,"pedidos":9,"mg_neto":337453.0,"cantidad":11.0},{"Empresa":"(A)","Año":2023,"Mes":10,"venta_neta":1197373.0,"pedidos":18,"mg_neto":551433.0,"cantidad":24.0},{"Empresa":"(A)","Año":2023,"Mes":11,"venta_neta":3097933.0,"pedidos":30,"mg_neto":1562042.0,"cantidad":57.0},{"Empresa":"(A)","Año":2023,"Mes":12,"venta_neta":2159412.0,"pedidos":32,"mg_neto":877135.0,"cantidad":41.0},{"Empresa":"(A)","Año":2024,"Mes":1,"venta_neta":3553235.0,"pedidos":52,"mg_neto":790819.0,"cantidad":58.0},{"Empresa":"(A)","Año":2024,"Mes":2,"venta_neta":4302586.0,"pedidos":62,"mg_neto":1096027.0,"cantidad":70.0},{"Empresa":"(A)","Año":2024,"Mes":3,"venta_neta":11258292.0,"pedidos":148,"mg_neto":3725604.0,"cantidad":190.0},{"Empresa":"(A)","Año":2024,"Mes":4,"venta_neta":11714163.0,"pedidos":197,"mg_neto":3209028.0,"cantidad":207.0},{"Empresa":"(A)","Año":2024,"Mes":5,"venta_neta":10781371.0,"pedidos":141,"mg_neto":2999989.0,"cantidad":153.0},{"Empresa":"(A)","Año":2024,"Mes":6,"venta_neta":11495813.0,"pedidos":235,"mg_neto":2895215.0,"cantidad":258.0},{"Empresa":"(A)","Año":2024,"Mes":7,"venta_neta":10648914.0,"pedidos":233,"mg_neto":1937188.0,"cantidad":438.0},{"Empresa":"(A)","Año":2024,"Mes":8,"venta_neta":10997292.0,"pedidos":230,"mg_neto":1988044.0,"cantidad":231.0},{"Empresa":"(A)","Año":2024,"Mes":9,"venta_neta":11674027.0,"pedidos":227,"mg_neto":2597256.0,"cantidad":224.0},{"Empresa":"(A)","Año":2024,"Mes":10,"venta_neta":18708197.0,"pedidos":359,"mg_neto":4465174.0,"cantidad":380.0},{"Empresa":"(A)","Año":2024,"Mes":11,"venta_neta":19064395.0,"pedidos":375,"mg_neto":3923548.0,"cantidad":376.0},{"Empresa":"(A)","Año":2024,"Mes":12,"venta_neta":25331249.0,"pedidos":444,"mg_neto":5806073.0,"cantidad":468.0},{"Empresa":"(A)","Año":2025,"Mes":1,"venta_neta":21087217.0,"pedidos":341,"mg_neto":6160735.0,"cantidad":386.0},{"Empresa":"(A)","Año":2025,"Mes":2,"venta_neta":14237571.0,"pedidos":273,"mg_neto":3742509.0,"cantidad":274.0},{"Empresa":"(A)","Año":2025,"Mes":3,"venta_neta":20005078.0,"pedidos":357,"mg_neto":6115956.0,"cantidad":401.0},{"Empresa":"(A)","Año":2025,"Mes":4,"venta_neta":19110847.0,"pedidos":330,"mg_neto":5379670.0,"cantidad":349.0},{"Empresa":"(A)","Año":2025,"Mes":5,"venta_neta":16133985.0,"pedidos":315,"mg_neto":5203391.0,"cantidad":339.0},{"Empresa":"(A)","Año":2025,"Mes":6,"venta_neta":19596937.0,"pedidos":401,"mg_neto":5943080.0,"cantidad":399.0},{"Empresa":"(A)","Año":2025,"Mes":7,"venta_neta":17874996.0,"pedidos":353,"mg_neto":6031216.0,"cantidad":440.0},{"Empresa":"(A)","Año":2025,"Mes":8,"venta_neta":15901910.0,"pedidos":364,"mg_neto":5419667.0,"cantidad":468.0},{"Empresa":"(A)","Año":2025,"Mes":9,"venta_neta":16718397.0,"pedidos":321,"mg_neto":4959062.0,"cantidad":689.0},{"Empresa":"(A)","Año":2025,"Mes":10,"venta_neta":23466389.0,"pedidos":446,"mg_neto":7331559.0,"cantidad":696.0},{"Empresa":"(A)","Año":2025,"Mes":11,"venta_neta":20825393.0,"pedidos":365,"mg_neto":6523844.0,"cantidad":570.0},{"Empresa":"(A)","Año":2025,"Mes":12,"venta_neta":22620020.0,"pedidos":466,"mg_neto":7033179.0,"cantidad":723.0},{"Empresa":"(A)","Año":2026,"Mes":1,"venta_neta":16343821.0,"pedidos":383,"mg_neto":4704826.0,"cantidad":570.0},{"Empresa":"(A)","Año":2026,"Mes":2,"venta_neta":13453931.0,"pedidos":394,"mg_neto":4055875.0,"cantidad":502.0},{"Empresa":"(A)","Año":2026,"Mes":3,"venta_neta":15434399.0,"pedidos":453,"mg_neto":4921606.0,"cantidad":685.0},{"Empresa":"(A)","Año":2026,"Mes":4,"venta_neta":16204122.0,"pedidos":363,"mg_neto":5571270.0,"cantidad":676.0},{"Empresa":"(A)","Año":2026,"Mes":5,"venta_neta":2343428.0,"pedidos":57,"mg_neto":1186738.0,"cantidad":81.0},{"Empresa":"(B)","Año":2023,"Mes":9,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2023,"Mes":10,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2023,"Mes":11,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2023,"Mes":12,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":1,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":2,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":3,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":4,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":5,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":6,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":7,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":8,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":9,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":10,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":11,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2024,"Mes":12,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2025,"Mes":1,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2025,"Mes":2,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2025,"Mes":3,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2025,"Mes":4,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2025,"Mes":5,"venta_neta":1.0,"pedidos":1,"mg_neto":-408.0,"cantidad":1.0},{"Empresa":"(B)","Año":2025,"Mes":6,"venta_neta":25203.0,"pedidos":2,"mg_neto":3046.0,"cantidad":2.0},{"Empresa":"(B)","Año":2025,"Mes":7,"venta_neta":1496308.0,"pedidos":41,"mg_neto":289268.0,"cantidad":41.0},{"Empresa":"(B)","Año":2025,"Mes":8,"venta_neta":3315124.0,"pedidos":60,"mg_neto":1035755.0,"cantidad":69.0},{"Empresa":"(B)","Año":2025,"Mes":9,"venta_neta":6147669.0,"pedidos":117,"mg_neto":1794477.0,"cantidad":193.0},{"Empresa":"(B)","Año":2025,"Mes":10,"venta_neta":8608546.0,"pedidos":141,"mg_neto":2476751.0,"cantidad":198.0},{"Empresa":"(B)","Año":2025,"Mes":11,"venta_neta":8263412.0,"pedidos":165,"mg_neto":2323736.0,"cantidad":205.0},{"Empresa":"(B)","Año":2025,"Mes":12,"venta_neta":9526227.0,"pedidos":198,"mg_neto":2569275.0,"cantidad":236.0},{"Empresa":"(B)","Año":2026,"Mes":1,"venta_neta":6651915.0,"pedidos":128,"mg_neto":1890502.0,"cantidad":180.0},{"Empresa":"(B)","Año":2026,"Mes":2,"venta_neta":4727310.0,"pedidos":87,"mg_neto":1482113.0,"cantidad":121.0},{"Empresa":"(B)","Año":2026,"Mes":3,"venta_neta":5720829.0,"pedidos":192,"mg_neto":1754940.0,"cantidad":227.0},{"Empresa":"(B)","Año":2026,"Mes":4,"venta_neta":5595417.0,"pedidos":153,"mg_neto":2123694.0,"cantidad":174.0},{"Empresa":"(B)","Año":2026,"Mes":5,"venta_neta":1212145.0,"pedidos":32,"mg_neto":621429.0,"cantidad":38.0}],"canales":[{"Canal Padre":"Directo","venta_neta":51709830.0,"pedidos":800,"mg_neto":12223675.0,"comision":547026.0,"costo_envio":218921.0,"mg_pct":0.2364,"ticket":64637.0,"com_pct":0.0106},{"Canal Padre":"Dropshipping","venta_neta":22202.0,"pedidos":1,"mg_neto":4579.0,"comision":0.0,"costo_envio":4496.0,"mg_pct":0.2062,"ticket":22202.0,"com_pct":0.0},{"Canal Padre":"Falabella","venta_neta":182634307.0,"pedidos":3337,"mg_neto":55643741.0,"comision":27716754.0,"costo_envio":16643424.0,"mg_pct":0.3047,"ticket":54730.0,"com_pct":0.1518},{"Canal Padre":"Hites","venta_neta":10069198.0,"pedidos":209,"mg_neto":2583349.0,"comision":1689155.0,"costo_envio":27510.0,"mg_pct":0.2566,"ticket":48178.0,"com_pct":0.1678},{"Canal Padre":"Instagram","venta_neta":1062437.0,"pedidos":25,"mg_neto":535473.0,"comision":26550.0,"costo_envio":21042.0,"mg_pct":0.504,"ticket":42497.0,"com_pct":0.025},{"Canal Padre":"Jump Seller","venta_neta":519962.0,"pedidos":5,"mg_neto":135229.0,"comision":11011.0,"costo_envio":40902.0,"mg_pct":0.2601,"ticket":103992.0,"com_pct":0.0212},{"Canal Padre":"Lider","venta_neta":17129876.0,"pedidos":556,"mg_neto":3331488.0,"comision":2448477.0,"costo_envio":1124754.0,"mg_pct":0.1945,"ticket":30809.0,"com_pct":0.1429},{"Canal Padre":"MP Facebook","venta_neta":12144533.0,"pedidos":188,"mg_neto":3783491.0,"comision":77370.0,"costo_envio":327068.0,"mg_pct":0.3115,"ticket":64599.0,"com_pct":0.0064},{"Canal Padre":"Mercado Libre","venta_neta":186520381.0,"pedidos":4342,"mg_neto":50225452.0,"comision":29675870.0,"costo_envio":19164328.0,"mg_pct":0.2693,"ticket":42957.0,"com_pct":0.1591},{"Canal Padre":"Paris","venta_neta":30877101.0,"pedidos":561,"mg_neto":10792582.0,"comision":4339115.0,"costo_envio":2022349.0,"mg_pct":0.3495,"ticket":55039.0,"com_pct":0.1405},{"Canal Padre":"Página Web","venta_neta":11938208.0,"pedidos":129,"mg_neto":6392189.0,"comision":414953.0,"costo_envio":494421.0,"mg_pct":0.5354,"ticket":92544.0,"com_pct":0.0348},{"Canal Padre":"Ripley","venta_neta":10651911.0,"pedidos":211,"mg_neto":3487332.0,"comision":1860372.0,"costo_envio":490384.0,"mg_pct":0.3274,"ticket":50483.0,"com_pct":0.1747},{"Canal Padre":"Tik Tok","venta_neta":197319.0,"pedidos":2,"mg_neto":73849.0,"comision":0.0,"costo_envio":5000.0,"mg_pct":0.3743,"ticket":98660.0,"com_pct":0.0}],"canal_monthly":[{"Año":2023,"Mes":9,"Canal Padre":"Directo","venta_neta":169.0},{"Año":2023,"Mes":9,"Canal Padre":"Falabella","venta_neta":84025.0},{"Año":2023,"Mes":9,"Canal Padre":"Instagram","venta_neta":58815.0},{"Año":2023,"Mes":9,"Canal Padre":"MP Facebook","venta_neta":302479.0},{"Año":2023,"Mes":9,"Canal Padre":"Mercado Libre","venta_neta":189051.0},{"Año":2023,"Mes":10,"Canal Padre":"Directo","venta_neta":134606.0},{"Año":2023,"Mes":10,"Canal Padre":"Falabella","venta_neta":410857.0},{"Año":2023,"Mes":10,"Canal Padre":"MP Facebook","venta_neta":277277.0},{"Año":2023,"Mes":10,"Canal Padre":"Mercado Libre","venta_neta":368844.0},{"Año":2023,"Mes":10,"Canal Padre":"Página Web","venta_neta":5874.0},{"Año":2023,"Mes":11,"Canal Padre":"Directo","venta_neta":169.0},{"Año":2023,"Mes":11,"Canal Padre":"Falabella","venta_neta":470513.0},{"Año":2023,"Mes":11,"Canal Padre":"Instagram","venta_neta":191563.0},{"Año":2023,"Mes":11,"Canal Padre":"MP Facebook","venta_neta":107546.0},{"Año":2023,"Mes":11,"Canal Padre":"Mercado Libre","venta_neta":734345.0},{"Año":2023,"Mes":11,"Canal Padre":"Página Web","venta_neta":1593882.0},{"Año":2023,"Mes":12,"Canal Padre":"Directo","venta_neta":169.0},{"Año":2023,"Mes":12,"Canal Padre":"Instagram","venta_neta":117630.0},{"Año":2023,"Mes":12,"Canal Padre":"Mercado Libre","venta_neta":1527479.0},{"Año":2023,"Mes":12,"Canal Padre":"Página Web","venta_neta":514218.0},{"Año":2024,"Mes":1,"Canal Padre":"Directo","venta_neta":526001.0},{"Año":2024,"Mes":1,"Canal Padre":"Falabella","venta_neta":949462.0},{"Año":2024,"Mes":1,"Canal Padre":"Mercado Libre","venta_neta":1741782.0},{"Año":2024,"Mes":1,"Canal Padre":"Paris","venta_neta":134429.0},{"Año":2024,"Mes":1,"Canal Padre":"Página Web","venta_neta":58807.0},{"Año":2024,"Mes":1,"Canal Padre":"Ripley","venta_neta":142840.0},{"Año":2024,"Mes":2,"Canal Padre":"Directo","venta_neta":131199.0},{"Año":2024,"Mes":2,"Canal Padre":"Falabella","venta_neta":1058731.0},{"Año":2024,"Mes":2,"Canal Padre":"MP Facebook","venta_neta":313412.0},{"Año":2024,"Mes":2,"Canal Padre":"Mercado Libre","venta_neta":1860799.0},{"Año":2024,"Mes":2,"Canal Padre":"Paris","venta_neta":75622.0},{"Año":2024,"Mes":2,"Canal Padre":"Página Web","venta_neta":428496.0},{"Año":2024,"Mes":2,"Canal Padre":"Ripley","venta_neta":336092.0},{"Año":2024,"Mes":3,"Canal Padre":"Directo","venta_neta":2407845.0},{"Año":2024,"Mes":3,"Canal Padre":"Falabella","venta_neta":2915664.0},{"Año":2024,"Mes":3,"Canal Padre":"MP Facebook","venta_neta":1034496.0},{"Año":2024,"Mes":3,"Canal Padre":"Mercado Libre","venta_neta":3935910.0},{"Año":2024,"Mes":3,"Canal Padre":"Paris","venta_neta":277277.0},{"Año":2024,"Mes":3,"Canal Padre":"Página Web","venta_neta":243655.0},{"Año":2024,"Mes":3,"Canal Padre":"Ripley","venta_neta":428529.0},{"Año":2024,"Mes":4,"Canal Padre":"Directo","venta_neta":609203.0},{"Año":2024,"Mes":4,"Canal Padre":"Falabella","venta_neta":3902908.0},{"Año":2024,"Mes":4,"Canal Padre":"Hites","venta_neta":432714.0},{"Año":2024,"Mes":4,"Canal Padre":"Lider","venta_neta":168050.0},{"Año":2024,"Mes":4,"Canal Padre":"Mercado Libre","venta_neta":5476971.0},{"Año":2024,"Mes":4,"Canal Padre":"Paris","venta_neta":117622.0},{"Año":2024,"Mes":4,"Canal Padre":"Página Web","venta_neta":352908.0},{"Año":2024,"Mes":4,"Canal Padre":"Ripley","venta_neta":478933.0},{"Año":2024,"Mes":5,"Canal Padre":"Directo","venta_neta":2531810.0},{"Año":2024,"Mes":5,"Canal Padre":"Falabella","venta_neta":3433193.0},{"Año":2024,"Mes":5,"Canal Padre":"Hites","venta_neta":449513.0},{"Año":2024,"Mes":5,"Canal Padre":"Lider","venta_neta":109235.0},{"Año":2024,"Mes":5,"Canal Padre":"Mercado Libre","venta_neta":3730571.0},{"Año":2024,"Mes":5,"Canal Padre":"Página Web","venta_neta":181471.0},{"Año":2024,"Mes":5,"Canal Padre":"Ripley","venta_neta":285664.0},{"Año":2024,"Mes":6,"Canal Padre":"Directo","venta_neta":522169.0},{"Año":2024,"Mes":6,"Canal Padre":"Falabella","venta_neta":4852891.0},{"Año":2024,"Mes":6,"Canal Padre":"Hites","venta_neta":382261.0},{"Año":2024,"Mes":6,"Canal Padre":"Lider","venta_neta":372202.0},{"Año":2024,"Mes":6,"Canal Padre":"Mercado Libre","venta_neta":4068048.0},{"Año":2024,"Mes":6,"Canal Padre":"Paris","venta_neta":853672.0},{"Año":2024,"Mes":6,"Canal Padre":"Página Web","venta_neta":58807.0},{"Año":2024,"Mes":6,"Canal Padre":"Ripley","venta_neta":268857.0},{"Año":2024,"Mes":7,"Canal Padre":"Directo","venta_neta":793522.0},{"Año":2024,"Mes":7,"Canal Padre":"Falabella","venta_neta":3845084.0},{"Año":2024,"Mes":7,"Canal Padre":"Hites","venta_neta":1187941.0},{"Año":2024,"Mes":7,"Canal Padre":"Lider","venta_neta":363808.0},{"Año":2024,"Mes":7,"Canal Padre":"Mercado Libre","venta_neta":3494770.0},{"Año":2024,"Mes":7,"Canal Padre":"Paris","venta_neta":162975.0},{"Año":2024,"Mes":7,"Canal Padre":"Página Web","venta_neta":201630.0},{"Año":2024,"Mes":7,"Canal Padre":"Ripley","venta_neta":319269.0},{"Año":2024,"Mes":8,"Canal Padre":"Falabella","venta_neta":4700042.0},{"Año":2024,"Mes":8,"Canal Padre":"Hites","venta_neta":625908.0},{"Año":2024,"Mes":8,"Canal Padre":"Lider","venta_neta":610807.0},{"Año":2024,"Mes":8,"Canal Padre":"Mercado Libre","venta_neta":3671645.0},{"Año":2024,"Mes":8,"Canal Padre":"Paris","venta_neta":674622.0},{"Año":2024,"Mes":8,"Canal Padre":"Página Web","venta_neta":462109.0},{"Año":2024,"Mes":8,"Canal Padre":"Ripley","venta_neta":252076.0},{"Año":2024,"Mes":9,"Canal Padre":"Directo","venta_neta":691673.0},{"Año":2024,"Mes":9,"Canal Padre":"Falabella","venta_neta":4678286.0},{"Año":2024,"Mes":9,"Canal Padre":"Hites","venta_neta":367151.0},{"Año":2024,"Mes":9,"Canal Padre":"Lider","venta_neta":766253.0},{"Año":2024,"Mes":9,"Canal Padre":"Mercado Libre","venta_neta":4115471.0},{"Año":2024,"Mes":9,"Canal Padre":"Paris","venta_neta":408311.0},{"Año":2024,"Mes":9,"Canal Padre":"Página Web","venta_neta":50403.0},{"Año":2024,"Mes":9,"Canal Padre":"Ripley","venta_neta":596563.0},{"Año":2024,"Mes":10,"Canal Padre":"Directo","venta_neta":2183999.0},{"Año":2024,"Mes":10,"Canal Padre":"Falabella","venta_neta":6233479.0},{"Año":2024,"Mes":10,"Canal Padre":"Hites","venta_neta":522580.0},{"Año":2024,"Mes":10,"Canal Padre":"Lider","venta_neta":654447.0},{"Año":2024,"Mes":10,"Canal Padre":"Mercado Libre","venta_neta":7899953.0},{"Año":2024,"Mes":10,"Canal Padre":"Paris","venta_neta":474714.0},{"Año":2024,"Mes":10,"Canal Padre":"Página Web","venta_neta":220917.0},{"Año":2024,"Mes":10,"Canal Padre":"Ripley","venta_neta":342790.0},{"Año":2024,"Mes":11,"Canal Padre":"Falabella","venta_neta":7922437.0},{"Año":2024,"Mes":11,"Canal Padre":"Hites","venta_neta":619210.0},{"Año":2024,"Mes":11,"Canal Padre":"Lider","venta_neta":1255891.0},{"Año":2024,"Mes":11,"Canal Padre":"MP Facebook","venta_neta":463403.0},{"Año":2024,"Mes":11,"Canal Padre":"Mercado Libre","venta_neta":7774118.0},{"Año":2024,"Mes":11,"Canal Padre":"Paris","venta_neta":235269.0},{"Año":2024,"Mes":11,"Canal Padre":"Página Web","venta_neta":483101.0},{"Año":2024,"Mes":11,"Canal Padre":"Ripley","venta_neta":310882.0},{"Año":2024,"Mes":12,"Canal Padre":"Directo","venta_neta":163959.0},{"Año":2024,"Mes":12,"Canal Padre":"Falabella","venta_neta":8531555.0},{"Año":2024,"Mes":12,"Canal Padre":"Hites","venta_neta":419227.0},{"Año":2024,"Mes":12,"Canal Padre":"Lider","venta_neta":936672.0},{"Año":2024,"Mes":12,"Canal Padre":"MP Facebook","venta_neta":746807.0},{"Año":2024,"Mes":12,"Canal Padre":"Mercado Libre","venta_neta":12840239.0},{"Año":2024,"Mes":12,"Canal Padre":"Paris","venta_neta":856992.0},{"Año":2024,"Mes":12,"Canal Padre":"Página Web","venta_neta":58815.0},{"Año":2024,"Mes":12,"Canal Padre":"Ripley","venta_neta":562966.0},{"Año":2025,"Mes":1,"Canal Padre":"Directo","venta_neta":1337651.0},{"Año":2025,"Mes":1,"Canal Padre":"Falabella","venta_neta":5288303.0},{"Año":2025,"Mes":1,"Canal Padre":"Hites","venta_neta":428521.0},{"Año":2025,"Mes":1,"Canal Padre":"Lider","venta_neta":457832.0},{"Año":2025,"Mes":1,"Canal Padre":"MP Facebook","venta_neta":1472025.0},{"Año":2025,"Mes":1,"Canal Padre":"Mercado Libre","venta_neta":9672760.0},{"Año":2025,"Mes":1,"Canal Padre":"Paris","venta_neta":1768714.0},{"Año":2025,"Mes":1,"Canal Padre":"Página Web","venta_neta":158790.0},{"Año":2025,"Mes":1,"Canal Padre":"Ripley","venta_neta":403303.0},{"Año":2025,"Mes":2,"Canal Padre":"Directo","venta_neta":735339.0},{"Año":2025,"Mes":2,"Canal Padre":"Falabella","venta_neta":3316532.0},{"Año":2025,"Mes":2,"Canal Padre":"Hites","venta_neta":264647.0},{"Año":2025,"Mes":2,"Canal Padre":"Lider","venta_neta":926664.0},{"Año":2025,"Mes":2,"Canal Padre":"MP Facebook","venta_neta":361990.0},{"Año":2025,"Mes":2,"Canal Padre":"Mercado Libre","venta_neta":6834400.0},{"Año":2025,"Mes":2,"Canal Padre":"Paris","venta_neta":1218336.0},{"Año":2025,"Mes":2,"Canal Padre":"Página Web","venta_neta":394899.0},{"Año":2025,"Mes":2,"Canal Padre":"Ripley","venta_neta":184849.0},{"Año":2025,"Mes":3,"Canal Padre":"Directo","venta_neta":1341317.0},{"Año":2025,"Mes":3,"Canal Padre":"Falabella","venta_neta":5103437.0},{"Año":2025,"Mes":3,"Canal Padre":"Hites","venta_neta":842714.0},{"Año":2025,"Mes":3,"Canal Padre":"Lider","venta_neta":935126.0},{"Año":2025,"Mes":3,"Canal Padre":"MP Facebook","venta_neta":1993496.0},{"Año":2025,"Mes":3,"Canal Padre":"Mercado Libre","venta_neta":7205518.0},{"Año":2025,"Mes":3,"Canal Padre":"Paris","venta_neta":1466084.0},{"Año":2025,"Mes":3,"Canal Padre":"Página Web","venta_neta":735193.0},{"Año":2025,"Mes":3,"Canal Padre":"Ripley","venta_neta":306664.0},{"Año":2025,"Mes":4,"Canal Padre":"Directo","venta_neta":578783.0},{"Año":2025,"Mes":4,"Canal Padre":"Falabella","venta_neta":5199202.0},{"Año":2025,"Mes":4,"Canal Padre":"Hites","venta_neta":314252.0},{"Año":2025,"Mes":4,"Canal Padre":"Lider","venta_neta":1068252.0},{"Año":2025,"Mes":4,"Canal Padre":"MP Facebook","venta_neta":581000.0},{"Año":2025,"Mes":4,"Canal Padre":"Mercado Libre","venta_neta":6685141.0},{"Año":2025,"Mes":4,"Canal Padre":"Paris","venta_neta":3970151.0},{"Año":2025,"Mes":4,"Canal Padre":"Página Web","venta_neta":302471.0},{"Año":2025,"Mes":4,"Canal Padre":"Ripley","venta_neta":411681.0},{"Año":2025,"Mes":5,"Canal Padre":"Directo","venta_neta":1087114.0},{"Año":2025,"Mes":5,"Canal Padre":"Falabella","venta_neta":5589857.0},{"Año":2025,"Mes":5,"Canal Padre":"Hites","venta_neta":411706.0},{"Año":2025,"Mes":5,"Canal Padre":"Lider","venta_neta":865277.0},{"Año":2025,"Mes":5,"Canal Padre":"MP Facebook","venta_neta":1018496.0},{"Año":2025,"Mes":5,"Canal Padre":"Mercado Libre","venta_neta":5446055.0},{"Año":2025,"Mes":5,"Canal Padre":"Paris","venta_neta":1186353.0},{"Año":2025,"Mes":5,"Canal Padre":"Página Web","venta_neta":285571.0},{"Año":2025,"Mes":5,"Canal Padre":"Ripley","venta_neta":243641.0},{"Año":2025,"Mes":6,"Canal Padre":"Directo","venta_neta":655177.0},{"Año":2025,"Mes":6,"Canal Padre":"Falabella","venta_neta":8951545.0},{"Año":2025,"Mes":6,"Canal Padre":"Hites","venta_neta":478941.0},{"Año":2025,"Mes":6,"Canal Padre":"Lider","venta_neta":767042.0},{"Año":2025,"Mes":6,"Canal Padre":"MP Facebook","venta_neta":493000.0},{"Año":2025,"Mes":6,"Canal Padre":"Mercado Libre","venta_neta":5743081.0},{"Año":2025,"Mes":6,"Canal Padre":"Paris","venta_neta":1544277.0},{"Año":2025,"Mes":6,"Canal Padre":"Página Web","venta_neta":307521.0},{"Año":2025,"Mes":6,"Canal Padre":"Ripley","venta_neta":681639.0},{"Año":2025,"Mes":7,"Canal Padre":"Directo","venta_neta":1832239.0},{"Año":2025,"Mes":7,"Canal Padre":"Falabella","venta_neta":7857437.0},{"Año":2025,"Mes":7,"Canal Padre":"Lider","venta_neta":612412.0},{"Año":2025,"Mes":7,"Canal Padre":"MP Facebook","venta_neta":243462.0},{"Año":2025,"Mes":7,"Canal Padre":"Mercado Libre","venta_neta":6543476.0},{"Año":2025,"Mes":7,"Canal Padre":"Paris","venta_neta":1083034.0},{"Año":2025,"Mes":7,"Canal Padre":"Página Web","venta_neta":453630.0},{"Año":2025,"Mes":7,"Canal Padre":"Ripley","venta_neta":495697.0},{"Año":2025,"Mes":8,"Canal Padre":"Directo","venta_neta":3020281.0},{"Año":2025,"Mes":8,"Canal Padre":"Falabella","venta_neta":7292572.0},{"Año":2025,"Mes":8,"Canal Padre":"Hites","venta_neta":193235.0},{"Año":2025,"Mes":8,"Canal Padre":"Lider","venta_neta":506538.0},{"Año":2025,"Mes":8,"Canal Padre":"MP Facebook","venta_neta":417246.0},{"Año":2025,"Mes":8,"Canal Padre":"Mercado Libre","venta_neta":5368445.0},{"Año":2025,"Mes":8,"Canal Padre":"Paris","venta_neta":1614908.0},{"Año":2025,"Mes":8,"Canal Padre":"Página Web","venta_neta":210615.0},{"Año":2025,"Mes":8,"Canal Padre":"Ripley","venta_neta":319277.0},{"Año":2025,"Mes":9,"Canal Padre":"Directo","venta_neta":3996790.0},{"Año":2025,"Mes":9,"Canal Padre":"Falabella","venta_neta":7866429.0},{"Año":2025,"Mes":9,"Canal Padre":"Hites","venta_neta":336092.0},{"Año":2025,"Mes":9,"Canal Padre":"Lider","venta_neta":982882.0},{"Año":2025,"Mes":9,"Canal Padre":"MP Facebook","venta_neta":287395.0},{"Año":2025,"Mes":9,"Canal Padre":"Mercado Libre","venta_neta":7080259.0},{"Año":2025,"Mes":9,"Canal Padre":"Paris","venta_neta":990597.0},{"Año":2025,"Mes":9,"Canal Padre":"Página Web","venta_neta":918210.0},{"Año":2025,"Mes":9,"Canal Padre":"Ripley","venta_neta":407496.0},{"Año":2025,"Mes":10,"Canal Padre":"Directo","venta_neta":4217323.0},{"Año":2025,"Mes":10,"Canal Padre":"Falabella","venta_neta":12338319.0},{"Año":2025,"Mes":10,"Canal Padre":"Hites","venta_neta":222664.0},{"Año":2025,"Mes":10,"Canal Padre":"Lider","venta_neta":998813.0},{"Año":2025,"Mes":10,"Canal Padre":"MP Facebook","venta_neta":330000.0},{"Año":2025,"Mes":10,"Canal Padre":"Mercado Libre","venta_neta":10234924.0},{"Año":2025,"Mes":10,"Canal Padre":"Paris","venta_neta":1846681.0},{"Año":2025,"Mes":10,"Canal Padre":"Página Web","venta_neta":1282235.0},{"Año":2025,"Mes":10,"Canal Padre":"Ripley","venta_neta":604059.0},{"Año":2025,"Mes":11,"Canal Padre":"Directo","venta_neta":4798846.0},{"Año":2025,"Mes":11,"Canal Padre":"Falabella","venta_neta":11215934.0},{"Año":2025,"Mes":11,"Canal Padre":"Hites","venta_neta":547192.0},{"Año":2025,"Mes":11,"Canal Padre":"Lider","venta_neta":684571.0},{"Año":2025,"Mes":11,"Canal Padre":"MP Facebook","venta_neta":603827.0},{"Año":2025,"Mes":11,"Canal Padre":"Mercado Libre","venta_neta":9075989.0},{"Año":2025,"Mes":11,"Canal Padre":"Paris","venta_neta":1617277.0},{"Año":2025,"Mes":11,"Canal Padre":"Página Web","venta_neta":151235.0},{"Año":2025,"Mes":11,"Canal Padre":"Ripley","venta_neta":394017.0},{"Año":2025,"Mes":12,"Canal Padre":"Directo","venta_neta":5910537.0},{"Año":2025,"Mes":12,"Canal Padre":"Falabella","venta_neta":11800445.0},{"Año":2025,"Mes":12,"Canal Padre":"Hites","venta_neta":396755.0},{"Año":2025,"Mes":12,"Canal Padre":"Lider","venta_neta":512471.0},{"Año":2025,"Mes":12,"Canal Padre":"Mercado Libre","venta_neta":11141148.0},{"Año":2025,"Mes":12,"Canal Padre":"Paris","venta_neta":1398773.0},{"Año":2025,"Mes":12,"Canal Padre":"Página Web","venta_neta":209210.0},{"Año":2025,"Mes":12,"Canal Padre":"Ripley","venta_neta":485420.0},{"Año":2026,"Mes":1,"Canal Padre":"Directo","venta_neta":2018062.0},{"Año":2026,"Mes":1,"Canal Padre":"Falabella","venta_neta":8834850.0},{"Año":2026,"Mes":1,"Canal Padre":"Hites","venta_neta":315092.0},{"Año":2026,"Mes":1,"Canal Padre":"Lider","venta_neta":932580.0},{"Año":2026,"Mes":1,"Canal Padre":"MP Facebook","venta_neta":232227.0},{"Año":2026,"Mes":1,"Canal Padre":"Mercado Libre","venta_neta":7553734.0},{"Año":2026,"Mes":1,"Canal Padre":"Paris","venta_neta":1661092.0},{"Año":2026,"Mes":1,"Canal Padre":"Página Web","venta_neta":1032658.0},{"Año":2026,"Mes":1,"Canal Padre":"Ripley","venta_neta":417571.0},{"Año":2026,"Mes":2,"Canal Padre":"Directo","venta_neta":909807.0},{"Año":2026,"Mes":2,"Canal Padre":"Falabella","venta_neta":8167538.0},{"Año":2026,"Mes":2,"Canal Padre":"Hites","venta_neta":268882.0},{"Año":2026,"Mes":2,"Canal Padre":"Lider","venta_neta":961546.0},{"Año":2026,"Mes":2,"Canal Padre":"Mercado Libre","venta_neta":6241037.0},{"Año":2026,"Mes":2,"Canal Padre":"Paris","venta_neta":1401496.0},{"Año":2026,"Mes":2,"Canal Padre":"Página Web","venta_neta":193252.0},{"Año":2026,"Mes":2,"Canal Padre":"Ripley","venta_neta":202437.0},{"Año":2026,"Mes":3,"Canal Padre":"Directo","venta_neta":4060389.0},{"Año":2026,"Mes":3,"Canal Padre":"Falabella","venta_neta":8253723.0},{"Año":2026,"Mes":3,"Canal Padre":"Lider","venta_neta":207496.0},{"Año":2026,"Mes":3,"Canal Padre":"Mercado Libre","venta_neta":9066639.0},{"Año":2026,"Mes":3,"Canal Padre":"Paris","venta_neta":1518134.0},{"Año":2026,"Mes":3,"Canal Padre":"Página Web","venta_neta":387623.0},{"Año":2026,"Mes":3,"Canal Padre":"Ripley","venta_neta":235277.0},{"Año":2026,"Mes":4,"Canal Padre":"Directo","venta_neta":4398629.0},{"Año":2026,"Mes":4,"Canal Padre":"Falabella","venta_neta":9417629.0},{"Año":2026,"Mes":4,"Canal Padre":"Lider","venta_neta":355370.0},{"Año":2026,"Mes":4,"Canal Padre":"Mercado Libre","venta_neta":7409882.0},{"Año":2026,"Mes":4,"Canal Padre":"Paris","venta_neta":1918101.0},{"Año":2026,"Mes":4,"Canal Padre":"Ripley","venta_neta":480504.0},{"Año":2026,"Mes":5,"Canal Padre":"Directo","venta_neta":114715.0},{"Año":2026,"Mes":5,"Canal Padre":"Falabella","venta_neta":2151429.0},{"Año":2026,"Mes":5,"Canal Padre":"Lider","venta_neta":117639.0},{"Año":2026,"Mes":5,"Canal Padre":"Mercado Libre","venta_neta":1787901.0},{"Año":2026,"Mes":5,"Canal Padre":"Paris","venta_neta":401588.0},{"Año":2026,"Mes":5,"Canal Padre":"Ripley","venta_neta":52916.0}],"familias":[{"Familia":"Aspiradora","venta_neta":5349729.0,"pedidos":197,"mg_neto":1704173.0,"cantidad":211.0,"mg_pct":0.3186},{"Familia":"Bebé","venta_neta":89173173.0,"pedidos":3338,"mg_neto":15623634.0,"cantidad":3375.0,"mg_pct":0.1752},{"Familia":"Dispensador","venta_neta":162721382.0,"pedidos":1671,"mg_neto":30563740.0,"cantidad":1778.0,"mg_pct":0.1878},{"Familia":"Impresora","venta_neta":9598676.0,"pedidos":177,"mg_neto":1046386.0,"cantidad":263.0,"mg_pct":0.109},{"Familia":"Maceteros","venta_neta":11251602.0,"pedidos":466,"mg_neto":4459636.0,"cantidad":668.0,"mg_pct":0.3964},{"Familia":"Mochila","venta_neta":7827522.0,"pedidos":232,"mg_neto":2344894.0,"cantidad":239.0,"mg_pct":0.2996},{"Familia":"Plantas","venta_neta":220956185.0,"pedidos":3709,"mg_neto":92719759.0,"cantidad":5533.0,"mg_pct":0.4196},{"Familia":"Ropa","venta_neta":618671.0,"pedidos":76,"mg_neto":188088.0,"cantidad":102.0,"mg_pct":0.304},{"Familia":"Varios","venta_neta":2374606.0,"pedidos":92,"mg_neto":452020.0,"cantidad":291.0,"mg_pct":0.1904},{"Familia":"Vasos","venta_neta":5074770.0,"pedidos":375,"mg_neto":-87998.0,"cantidad":1014.0,"mg_pct":-0.0173},{"Familia":"Aspiradora","venta_neta":5349729.0,"pedidos":197,"mg_neto":1704173.0,"cantidad":211.0,"mg_pct":0.3186}],"productos":[{"Codigo Prod":"DPCF3K101","Descripción":"Dispensador Gris Pedestal Compresor 3 llaves","Familia":"Dispensador","venta_neta":65020433.0,"cantidad":623.0,"mg_neto":14808699.0,"costo":37973307.0,"pedidos":602,"mg_pct":0.2278,"Canal Padre":"Falabella"},{"Codigo Prod":"DPEF3K101","Descripción":"Dispensador Gris Pedestal Eléctrico 3 llaves","Familia":"Dispensador","venta_neta":45092588.0,"cantidad":611.0,"mg_neto":9861271.0,"costo":27396892.0,"pedidos":505,"mg_pct":0.2187,"Canal Padre":"Falabella"},{"Codigo Prod":"FICU110","Descripción":"Ficus Premium 120 cm / 630 Hojas","Familia":"Plantas","venta_neta":29480259.0,"cantidad":817.0,"mg_neto":12133686.0,"costo":10025177.0,"pedidos":688,"mg_pct":0.4116,"Canal Padre":"Mercado Libre"},{"Codigo Prod":"FICU111","Descripción":"Ficus Premium 160 cm / 1008 Hojas","Familia":"Plantas","venta_neta":26519254.0,"cantidad":509.0,"mg_neto":13146231.0,"costo":7967871.0,"pedidos":396,"mg_pct":0.4957,"Canal Padre":"Falabella"},{"Codigo Prod":"FICU112","Descripción":"Ficus Premium 180 cm / 1260 Hojas","Familia":"Plantas","venta_neta":17420228.0,"cantidad":266.0,"mg_neto":8440193.0,"costo":5427534.0,"pedidos":215,"mg_pct":0.4845,"Canal Padre":"Mercado Libre"},{"Codigo Prod":"DPCF3K102","Descripción":"Dispensador Negro Pedestal Compresor 3 llaves","Familia":"Dispensador","venta_neta":16702519.0,"cantidad":157.0,"mg_neto":3655191.0,"costo":9492783.0,"pedidos":155,"mg_pct":0.2188,"Canal Padre":"Mercado Libre"},{"Codigo Prod":"FILY112","Descripción":"Ficus Lyrata 180 cm / 232 Hojas","Familia":"Plantas","venta_neta":15131165.0,"cantidad":222.0,"mg_neto":5905550.0,"costo":6388150.0,"pedidos":159,"mg_pct":0.3903,"Canal Padre":"Falabella"},{"Codigo Prod":"BANA112","Descripción":"Banano Premium 180 cm / 14 Hojas","Familia":"Plantas","venta_neta":14560395.0,"cantidad":195.0,"mg_neto":6086409.0,"costo":5600938.0,"pedidos":172,"mg_pct":0.418,"Canal Padre":"Falabella"},{"Codigo Prod":"TIBA101","Descripción":"Bañera Plegable Bebé + Malla + Termómetro","Familia":"Bebé","venta_neta":14459945.0,"cantidad":734.0,"mg_neto":2340271.0,"costo":7643830.0,"pedidos":726,"mg_pct":0.1618,"Canal Padre":"Falabella"},{"Codigo Prod":"SIMEBE101","Descripción":"Silla Mecedora Bebé Nido 3 en 1 Gris","Familia":"Bebé","venta_neta":14065762.0,"cantidad":248.0,"mg_neto":936564.0,"costo":9759236.0,"pedidos":254,"mg_pct":0.0666,"Canal Padre":"Mercado Libre"},{"Codigo Prod":"SIMEVI102","Descripción":"Silla Mecedora Bebé Nido Vibrador Celeste","Familia":"Bebé","venta_neta":12509099.0,"cantidad":408.0,"mg_neto":3214398.0,"costo":6135355.0,"pedidos":377,"mg_pct":0.257,"Canal Padre":"Falabella"},{"Codigo Prod":"PABI112","Descripción":"Ave del Paraíso 180 cm / 12 Hojas","Familia":"Plantas","venta_neta":11558468.0,"cantidad":167.0,"mg_neto":5137994.0,"costo":4668898.0,"pedidos":133,"mg_pct":0.4445,"Canal Padre":"Falabella"}],"regiones":[{"Región":"Metropolitana de Santiago","venta_neta":215957028.0,"pedidos":3772},{"Región":"Del Bíobío","venta_neta":25660716.0,"pedidos":526},{"Región":"De Valparaíso","venta_neta":24709236.0,"pedidos":501},{"Región":"Del Libertador B. O'Higgins","venta_neta":20675586.0,"pedidos":363},{"Región":"Del Maule","venta_neta":17534899.0,"pedidos":320},{"Región":"De Antofagasta","venta_neta":13926393.0,"pedidos":226},{"Región":"De La Araucanía","venta_neta":9887093.0,"pedidos":215},{"Región":"De Coquimbo","venta_neta":9780662.0,"pedidos":206},{"Región":"De Los Lagos","venta_neta":7559107.0,"pedidos":186},{"Región":"De Atacama","venta_neta":5505314.0,"pedidos":110}],"currier":[{"Currier2":"Bluexpress","pedidos":4529,"costo_envio":18384866.0,"venta_neta":219553731.0,"costo_pct":0.0837},{"Currier2":"Full","pedidos":2607,"costo_envio":13340747.0,"venta_neta":128831113.0,"costo_pct":0.1036},{"Currier2":"OTS","pedidos":1968,"costo_envio":7334416.0,"venta_neta":82363166.0,"costo_pct":0.089},{"Currier2":"Propio","pedidos":718,"costo_envio":120235.0,"venta_neta":39505063.0,"costo_pct":0.003},{"Currier2":"Starken","pedidos":446,"costo_envio":997524.0,"venta_neta":36812298.0,"costo_pct":0.0271},{"Currier2":"TVP","pedidos":96,"costo_envio":400811.0,"venta_neta":8324507.0,"costo_pct":0.0481}],"empresa":[{"Empresa":"( C )","venta_neta":6209995.0,"pedidos":255,"mg_neto":1809800.0,"mg_pct":0.2914},{"Empresa":"(A)","venta_neta":447977148.0,"pedidos":8774,"mg_neto":129046212.0,"mg_pct":0.2881},{"Empresa":"(B)","venta_neta":61290121.0,"pedidos":1337,"mg_neto":18356416.0,"mg_pct":0.2995}],"clientes":{"total":8845,"recurrentes":560}};
+
+// ── HELPERS ──
+const CLPm=v=>{const a=Math.abs(v);if(a>=1e9)return'$'+(v/1e9).toFixed(1)+'B';if(a>=1e6)return'$'+(v/1e6).toFixed(1)+'M';if(a>=1e3)return'$'+(v/1e3).toFixed(0)+'K';return'$'+Math.round(v).toLocaleString('es-CL')};
+const CLP=v=>'$'+Math.round(v).toLocaleString('es-CL');
+const PCT=v=>(v*100).toFixed(1)+'%';
+const MES=['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const COLORS=['#4D9CFF','#36D399','#FBBD23','#F87272','#A78BFA','#FB923C','#34D399','#60A5FA','#F472B6','#94A3B8'];
+
+let charts={}, miniChart=null;
+
+// populate selects
+const selEmp=document.getElementById('f-emp');
+const selAño=document.getElementById('f-año');
+const selMes=document.getElementById('f-mes');
+const selCanal=document.getElementById('f-canal');
+const selFam=document.getElementById('f-fam');
+
+[...new Set(RAW.canales.map(d=>d['Canal Padre']))].sort().forEach(c=>{
+  const o=document.createElement('option');o.value=o.textContent=c;selCanal.appendChild(o);
+});
+[...new Set(RAW.familias.map(d=>d.Familia))].filter(f=>f&&f!='0').sort().forEach(f=>{
+  const o=document.createElement('option');o.value=o.textContent=f;selFam.appendChild(o);
+});
+
+// chip active state
+[{sel:selEmp,chip:'chip-emp'},{sel:selAño,chip:'chip-año'},{sel:selMes,chip:'chip-mes'},{sel:selCanal,chip:'chip-canal'},{sel:selFam,chip:'chip-fam'}].forEach(({sel,chip})=>{
+  sel.addEventListener('change',()=>{
+    document.getElementById(chip).classList.toggle('active',!!sel.value);
+    render();
+  });
+});
+
+// ── NAV ──
+function goPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('pg-'+id).classList.add('active');
+  document.querySelector('[data-page='+id+']').classList.add('active');
+  document.querySelector('.scroll').scrollTop=0;
+}
+
+// ── RENDER ──
+function render(){
+  const emp=selEmp.value, año=+selAño.value||null, mes=+selMes.value||null;
+  const canal=selCanal.value, fam=selFam.value;
+
+  let monthly=RAW.monthly.filter(d=>(!emp||d.Empresa===emp)&&(!año||d.Año===año)&&(!mes||d.Mes===mes));
+  const totV=monthly.reduce((s,d)=>s+d.venta_neta,0);
+  const totMg=monthly.reduce((s,d)=>s+d.mg_neto,0);
+  const totOrd=monthly.reduce((s,d)=>s+d.pedidos,0);
+
+  // YoY
+  let yoy=null;
+  if(año){
+    const prev=RAW.monthly.filter(d=>(!emp||d.Empresa===emp)&&d.Año===año-1&&(!mes||d.Mes===mes));
+    const pV=prev.reduce((s,d)=>s+d.venta_neta,0);
+    if(pV>0) yoy=(totV-pV)/pV;
+  }
+
+  // Header
+  const parts=[];
+  if(año){if(mes)parts.push(MES[mes]+' '+año);else parts.push(año);}
+  else parts.push('Todos');
+  if(emp)parts.push(emp);
+  document.getElementById('hdr-sub').textContent=parts.join(' · ');
+  document.getElementById('hdr-badge').textContent=CLPm(totV);
+
+  // KPIs
+  document.getElementById('k-venta').textContent=CLPm(totV);
+  const yoyEl=document.getElementById('k-yoy');
+  if(yoy!==null){
+    yoyEl.textContent=(yoy>=0?'+':'')+PCT(yoy);
+    yoyEl.className='kpi-val sm '+(yoy>=0?'up':'down');
+    document.getElementById('k-yoy-label').textContent='vs. año '+(año-1);
+  } else {
+    yoyEl.textContent='—';yoyEl.className='kpi-val sm neu';
+    document.getElementById('k-yoy-label').textContent='elige un año';
+  }
+  document.getElementById('k-mg').textContent=totV>0?PCT(totMg/totV):'—';
+  document.getElementById('k-ticket').textContent=totOrd>0?CLPm(totV/totOrd):'—';
+  document.getElementById('k-ords').textContent=totOrd.toLocaleString('es-CL')+' pedidos';
+  document.getElementById('k-pedidos').textContent=totOrd.toLocaleString('es-CL');
+  document.getElementById('k-uds').textContent=Math.round(monthly.reduce((s,d)=>s+d.cantidad,0)).toLocaleString('es-CL')+' uds';
+
+  renderLine(emp,año,mes);
+  renderEmpresas(emp,año,mes);
+  renderCanal(canal);
+  renderStack(año,mes);
+  renderDonut(canal);
+  renderFamilias(fam);
+  renderProductos();
+  renderCurrier();
+  renderRegiones();
+}
+
+function renderLine(emp,año,mes){
+  const yr=año||2025, prev=yr-1;
+  const allM=[1,2,3,4,5,6,7,8,9,10,11,12];
+  const getM=y=>allM.map(m=>{ const r=RAW.monthly.filter(d=>d.Año===y&&d.Mes===m&&(!emp||d.Empresa===emp)); return r.reduce((s,d)=>s+d.venta_neta,0)||null; });
+  const labels=mes?[MES[mes]]:MES.slice(1);
+  const curD=mes?[getM(yr)[mes-1]]:getM(yr);
+  const prvD=mes?[getM(prev)[mes-1]]:getM(prev);
+  document.getElementById('line-lbl').textContent=yr+' vs '+prev;
+  if(charts.line)charts.line.destroy();
+  charts.line=new Chart(document.getElementById('ch-line'),{
+    type:'line',data:{labels,datasets:[
+      {label:String(yr),data:curD,borderColor:'#4D9CFF',backgroundColor:'rgba(77,156,255,.1)',tension:.35,fill:true,pointRadius:2,pointHoverRadius:5,borderWidth:2},
+      {label:String(prev),data:prvD,borderColor:'#374151',backgroundColor:'transparent',tension:.35,borderDash:[4,3],pointRadius:1,borderWidth:1.5}
+    ]},
+    options:{responsive:true,maintainAspectRatio:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#7B8DB0',font:{size:10},boxWidth:10}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+CLPm(c.raw||0)},backgroundColor:'#1E2A3A',titleColor:'#F0F4FF',bodyColor:'#7B8DB0',borderColor:'#253347',borderWidth:1}},
+      scales:{y:{ticks:{callback:v=>CLPm(v),font:{size:9},color:'#4A5568'},grid:{color:'rgba(255,255,255,.04)'}},x:{ticks:{font:{size:9},color:'#4A5568'},grid:{display:false}}}
+    }
+  });
+}
+
+function renderEmpresas(emp,año,mes){
+  const total=RAW.empresa.reduce((s,d)=>s+d.venta_neta,0);
+  document.getElementById('emp-cards').innerHTML=RAW.empresa.sort((a,b)=>b.venta_neta-a.venta_neta).map(e=>`
+    <div class="emp-card">
+      <div class="emp-name">Empresa ${e.Empresa}</div>
+      <div class="emp-row">
+        <div class="emp-stat"><label>Venta neta</label><div class="v">${CLPm(e.venta_neta)}</div></div>
+        <div class="emp-stat"><label>% del total</label><div class="v">${PCT(e.venta_neta/total)}</div></div>
+        <div class="emp-stat"><label>Pedidos</label><div class="v">${e.pedidos.toLocaleString('es-CL')}</div></div>
+        <div class="emp-stat"><label>Margen neto</label><div class="v" style="color:${e.mg_pct>=.35?'var(--green)':e.mg_pct>=.25?'var(--amber)':'var(--red)'}">${PCT(e.mg_pct)}</div></div>
+      </div>
+      <div class="prog"><div class="prog-fill" style="width:${PCT(e.venta_neta/total)}"></div></div>
+    </div>`).join('');
+}
+
+function renderCanal(fc){
+  const data=RAW.canales.filter(d=>!fc||d['Canal Padre']===fc).sort((a,b)=>b.venta_neta-a.venta_neta).slice(0,9);
+  if(charts.canal)charts.canal.destroy();
+  charts.canal=new Chart(document.getElementById('ch-canal'),{
+    type:'bar',data:{labels:data.map(d=>d['Canal Padre']),datasets:[{data:data.map(d=>d.venta_neta),backgroundColor:COLORS,borderRadius:5,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:true,indexAxis:'y',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>CLPm(c.raw)},backgroundColor:'#1E2A3A',titleColor:'#F0F4FF',bodyColor:'#7B8DB0',borderColor:'#253347',borderWidth:1}},
+      onClick:(e,els)=>{if(els.length)openPanel(data[els[0].index]);},
+      scales:{x:{ticks:{callback:v=>CLPm(v),font:{size:9},color:'#4A5568'},grid:{color:'rgba(255,255,255,.04)'}},y:{ticks:{font:{size:10},color:'#7B8DB0'},grid:{display:false}}}
+    }
+  });
+}
+
+function renderDonut(fc){
+  const data=RAW.canales.filter(d=>!fc||d['Canal Padre']===fc).sort((a,b)=>b.venta_neta-a.venta_neta).slice(0,7);
+  if(charts.donut)charts.donut.destroy();
+  charts.donut=new Chart(document.getElementById('ch-donut'),{
+    type:'doughnut',data:{labels:data.map(d=>d['Canal Padre']),datasets:[{data:data.map(d=>d.venta_neta),backgroundColor:COLORS,borderWidth:2,borderColor:'#141E2E'}]},
+    options:{responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{position:'bottom',labels:{color:'#7B8DB0',font:{size:10},boxWidth:10,padding:8}},
+        tooltip:{callbacks:{label:c=>c.label+': '+CLPm(c.raw)},backgroundColor:'#1E2A3A',titleColor:'#F0F4FF',bodyColor:'#7B8DB0',borderColor:'#253347',borderWidth:1}}}
+  });
+}
+
+function renderStack(fy,fm){
+  const yr=fy||2025;
+  const top=['Falabella','Mercado Libre','Directo','Paris','Lider','Otros'];
+  const main=top.slice(0,-1);
+  const months=fm?[fm]:[1,2,3,4,5,6,7,8,9,10,11,12];
+  document.getElementById('stack-lbl').textContent=yr;
+  const ds=main.map((c,i)=>({
+    label:c,data:months.map(m=>{const r=RAW.canal_monthly.find(d=>d.Año===yr&&d.Mes===m&&d['Canal Padre']===c);return r?r.venta_neta:0;}),
+    backgroundColor:COLORS[i],stack:'s',borderWidth:0
+  }));
+  ds.push({label:'Otros',data:months.map(m=>{
+    const t=RAW.canal_monthly.filter(d=>d.Año===yr&&d.Mes===m).reduce((s,d)=>s+d.venta_neta,0);
+    const k=main.reduce((s,c)=>{const r=RAW.canal_monthly.find(d=>d.Año===yr&&d.Mes===m&&d['Canal Padre']===c);return s+(r?r.venta_neta:0);},0);
+    return Math.max(0,t-k);
+  }),backgroundColor:'#374151',stack:'s',borderWidth:0});
+  if(charts.stack)charts.stack.destroy();
+  charts.stack=new Chart(document.getElementById('ch-stack'),{
+    type:'bar',data:{labels:months.map(m=>MES[m]),datasets:ds},
+    options:{responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{labels:{color:'#7B8DB0',font:{size:9},boxWidth:8,padding:6}},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>c.dataset.label+': '+CLPm(c.raw)},backgroundColor:'#1E2A3A',titleColor:'#F0F4FF',bodyColor:'#7B8DB0',borderColor:'#253347',borderWidth:1}},
+      scales:{x:{stacked:true,ticks:{font:{size:9},color:'#4A5568'},grid:{display:false}},y:{stacked:true,ticks:{callback:v=>CLPm(v),font:{size:9},color:'#4A5568'},grid:{color:'rgba(255,255,255,.04)'}}}
+    }
+  });
+}
+
+function renderFamilias(ff){
+  const fams={};
+  RAW.familias.filter(d=>d.Familia&&d.Familia!='0'&&(!ff||d.Familia===ff)).forEach(d=>{
+    if(!fams[d.Familia]||fams[d.Familia].mg_pct<d.mg_pct)fams[d.Familia]=d;
+  });
+  const sorted=Object.values(fams).sort((a,b)=>b.mg_pct-a.mg_pct);
+  const mx=Math.max(...sorted.map(d=>Math.abs(d.mg_pct)));
+  document.getElementById('fam-bars').innerHTML=sorted.map(d=>{
+    const p=d.mg_pct*100;
+    const col=p>=45?'var(--green)':p>=30?'var(--amber)':'var(--red)';
+    return `<div class="hbar-row">
+      <div class="hbar-label"><span>${d.Familia}</span><strong style="color:${col}">${p.toFixed(1)}%</strong></div>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${Math.abs(d.mg_pct)/mx*100}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderProductos(){
+  document.getElementById('prod-tbody').innerHTML=RAW.productos.map(p=>{
+    const mg=p.mg_pct*100;
+    const b=mg>=45?'bg':mg>=20?'ba':'br';
+    const d=p.Descripción.length>28?p.Descripción.slice(0,26)+'…':p.Descripción;
+    return `<tr><td style="color:var(--text)">${d}</td><td>${p.Familia}</td><td>${Math.round(p.cantidad)}</td><td>${CLPm(p.venta_neta)}</td><td><span class="badge ${b}">${mg.toFixed(0)}%</span></td></tr>`;
+  }).join('');
+}
+
+function renderCurrier(){
+  const data=RAW.currier;
+  if(charts.currier)charts.currier.destroy();
+  charts.currier=new Chart(document.getElementById('ch-currier'),{
+    type:'bar',data:{labels:data.map(d=>d.Currier2),datasets:[{label:'Pedidos',data:data.map(d=>d.pedidos),backgroundColor:'#4D9CFF',borderRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw.toLocaleString('es-CL')+' pedidos'},backgroundColor:'#1E2A3A',titleColor:'#F0F4FF',bodyColor:'#7B8DB0',borderColor:'#253347',borderWidth:1}},
+      scales:{x:{ticks:{font:{size:10},color:'#7B8DB0'},grid:{display:false}},y:{ticks:{font:{size:9},color:'#4A5568'},grid:{color:'rgba(255,255,255,.04)'}}}
+    }
+  });
+  const mx=Math.max(...data.map(d=>d.costo_pct));
+  document.getElementById('currier-bars').innerHTML=data.map(d=>{
+    const col=d.costo_pct<.05?'var(--green)':d.costo_pct<.09?'var(--amber)':'var(--red)';
+    return `<div class="hbar-row">
+      <div class="hbar-label"><span>${d.Currier2}</span><strong style="color:${col}">${PCT(d.costo_pct)}</strong></div>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${d.costo_pct/mx*100}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderRegiones(){
+  const mx=RAW.regiones[0].venta_neta;
+  const tot=RAW.regiones.reduce((s,d)=>s+d.venta_neta,0);
+  document.getElementById('reg-bars').innerHTML=RAW.regiones.map(d=>{
+    const lbl=d.Región.replace('Metropolitana de Santiago','R. Metropolitana').replace("Del Libertador B. O'Higgins","O'Higgins").replace('De ','').replace('Del ','');
+    return `<div class="hbar-row">
+      <div class="hbar-label"><span>${lbl}</span><strong>${CLPm(d.venta_neta)} <span style="color:var(--text3);font-weight:400">${(d.venta_neta/tot*100).toFixed(0)}%</span></strong></div>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${d.venta_neta/mx*100}%;background:var(--blue)"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ── PANEL ──
+function openPanel(d){
+  document.getElementById('p-title').textContent=d['Canal Padre'];
+  document.getElementById('p-stats').innerHTML=[
+    ['Venta neta',CLPm(d.venta_neta)],
+    ['Margen neto',PCT(d.mg_pct)],
+    ['Ticket promedio',CLP(d.ticket)],
+    ['Pedidos',d.pedidos.toLocaleString('es-CL')],
+    ['Comisión promedio',PCT(d.com_pct)],
+    ['Costo envío',CLPm(d.costo_envio)]
+  ].map(([l,v])=>`<div class="stat-row"><span class="stat-label">${l}</span><span class="stat-val">${v}</span></div>`).join('');
+  const cn=d['Canal Padre'];
+  const vals=[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>{const r=RAW.canal_monthly.find(x=>x.Año===2025&&x.Mes===m&&x['Canal Padre']===cn);return r?r.venta_neta:null;});
+  if(miniChart)miniChart.destroy();
+  miniChart=new Chart(document.getElementById('p-mini'),{
+    type:'line',data:{labels:MES.slice(1),datasets:[{data:vals,borderColor:'#4D9CFF',tension:.4,fill:false,pointRadius:2,borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>CLPm(c.raw||0)},backgroundColor:'#1E2A3A',titleColor:'#F0F4FF',bodyColor:'#7B8DB0',borderColor:'#253347',borderWidth:1}},
+      scales:{x:{ticks:{font:{size:9},color:'#4A5568'},grid:{display:false}},y:{ticks:{callback:v=>CLPm(v),font:{size:8},color:'#4A5568'},grid:{color:'rgba(255,255,255,.04)'}}}}
+  });
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('panel').classList.add('open');
+}
+function closePanel(){
+  document.getElementById('overlay').classList.remove('open');
+  document.getElementById('panel').classList.remove('open');
+}
+
+// ── SERVICE WORKER ──
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+render();
+</script>
+</body>
+</html>
